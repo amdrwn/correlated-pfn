@@ -11,7 +11,7 @@ import math
 
 import torch
 
-from .data import ELL_MAX, ELL_MIN, SN_MAX, SN_MIN, rbf_kernel
+from .data import ELL_MAX, ELL_MIN, SN_MAX, SN_MIN, kernel
 
 LOG_2PI = math.log(2.0 * math.pi)
 
@@ -30,7 +30,7 @@ def gaussian_log_prob(y: torch.Tensor, mean: torch.Tensor, cov: torch.Tensor) ->
 
 
 def gp_posterior(xc: torch.Tensor, yc: torch.Tensor, xt: torch.Tensor,
-                 ell: torch.Tensor, sn: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+                 ell: torch.Tensor, sn: torch.Tensor, kind: str = "rbf") -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Posterior predictive of noisy targets, plus the context log marginal likelihood.
 
     xc, yc: (B, N); xt: (B, M); ell, sn: (B,)
@@ -45,9 +45,9 @@ def gp_posterior(xc: torch.Tensor, yc: torch.Tensor, xt: torch.Tensor,
     eye_m = torch.eye(M, dtype=torch.float64, device=xc.device)
     noise = (sn**2)[:, None, None]
 
-    Kcc = rbf_kernel(xc, xc, ell) + noise * eye_n
-    Ktc = rbf_kernel(xt, xc, ell)
-    Ktt = rbf_kernel(xt, xt, ell)
+    Kcc = kernel(xc, xc, ell, kind) + noise * eye_n
+    Ktc = kernel(xt, xc, ell, kind)
+    Ktt = kernel(xt, xt, ell, kind)
 
     L = torch.linalg.cholesky(Kcc)
     alpha = torch.cholesky_solve(yc.unsqueeze(-1), L)            # (B, N, 1)
