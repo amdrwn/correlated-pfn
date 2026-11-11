@@ -61,3 +61,52 @@ Dated log of design choices. Thresholds for H1–H3 are frozen here after the M1
   is 0.08 nats from the target at N = 1 after 800 small steps. Large N needs the full M2 schedule.
 - Proposed thresholds (to freeze before M2): H1 mean gap to moment-matched <= 0.05 nats/point over the
   test set; H2 diagonal within 0.02 nats of full on marginal NLL but >= 0.1 worse on joint NLL; H3 reported, no threshold.
+
+## 2026-11-06 — M2 training runs (MacBook Pro M5 Pro, MPS)
+- 6 runs: r in {32, 0} x seeds {0, 1, 2}, 50k steps, batch 256, ~15 steps/s, ~1 h each.
+- Final validation joint NLL per point (mean of 3 seeds; seed spread ~0.005):
+
+  | model     | N = 1  | N = 10 | N = 50 |
+  |-----------|--------|--------|--------|
+  | r = 32    | -0.456 | -1.112 | -1.495 |
+  | r = 0     | 1.253  | -0.491 | -1.403 |
+  | mm target | -0.456 | -1.181 | -1.541 |
+
+  Monitoring only (256 tasks seen every 1k steps); the verdicts on H1–H2 come from the M3 test sets.
+- H1 and H2 thresholds frozen as proposed on 2026-11-05.
+
+## 2026-11-06 — M3 evaluation design
+- Test sets, seed 2026, never used in training: id (N in {1, 3, 10, 30, 50}, 400 tasks each); short_ell
+  (ell in [0.03, 0.1]); long_ell ([1, 3]); matern12 and periodic (unseen kernels); more_ctx (N = 100).
+- References per task: true-hyperparameter GP with the true kernel; Bayes mixture and its moment-matched
+  Gaussian under the RBF training prior. Out of distribution, the Bayes oracle is the best answer under the
+  (now wrong) training prior, i.e. what a perfect PFN would output; the true-kernel GP is what is achievable.
+- Metrics (dense float64): joint and marginal NLL, KL from the oracles, 50/90/95% coverage (full marginal
+  variance), chi^2 PIT, energy and variogram (p = 0.5) scores from 100 samples. Chunked over tasks for memory.
+- Kernels added for E3: Matern-1/2 and periodic (period 0.5, ell = 1), both checked against scikit-learn.
+- E2 (gap by lengthscale) uses the id set binned by true ell; the r = 4 / 16 sweep stays a stretch goal.
+
+## 2026-11-07 — M3 results (test seed 2026; mean ± std over 3 seeds; per target point)
+- **H1 supported.** In-distribution, full model's joint NLL is 0.029 ± 0.002 above the moment-matched
+  Bayes Gaussian (threshold 0.05); KL from it 0.030; 90% coverage 0.900.
+- **H2 supported.** Diagonal model's marginal NLL is within 0.009 of the full model's (threshold 0.02;
+  diagonal slightly better), but its joint NLL is 0.81 worse (threshold 0.1). Variogram score 0.078 vs 0.063
+  (24% worse); energy score barely separates them (0.035 vs 0.034), a known insensitivity to dependence.
+- Of the full model's 0.32 gap to the exact Bayes mixture, 0.29 is the single-Gaussian limit and 0.03 is learning error.
+- Gap by lengthscale (F5): full model flat at 0.02–0.05 for ell in [0.1, 1], rising slightly at ell = 0.1 as the
+  rank check predicted; diagonal 0.67–1.0, worst for wiggly functions. Gap by N (F3): diagonal 1.67 at N = 1 falling to
+  0.13 at N = 50, as noise starts to dominate the posterior.
+- **H3 (reported).** Joint NLL, full vs diagonal, and full model's 90% coverage:
+
+  | test set          | full − diagonal | coverage |
+  |-------------------|-----------------|----------|
+  | long_ell [1, 3]   | −0.12 (full better) | 0.91 |
+  | more_ctx (N=100)  | −0.02           | 0.91     |
+  | periodic          | −0.34           | 0.81     |
+  | short_ell [0.03, 0.1] | +0.54 (diagonal better) | 0.75 |
+  | matern12          | +0.22 (diagonal better) | 0.78 |
+
+  On functions rougher than the prior allows, learned smooth correlations are worse than none, and both models
+  become overconfident. On smoother functions and longer contexts the full model still generalises. On the rough sets
+  the full model is 0.07–0.09 better than the moment-matched RBF-prior Bayes Gaussian (which is equally
+  overconfident, 72–74% coverage); the exact mixture remains far better (e.g. 0.83 vs 1.59 on short_ell).
