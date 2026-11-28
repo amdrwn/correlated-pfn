@@ -26,7 +26,7 @@ On 2,000 held-out tasks from the training prior (3 seeds; per target point; lowe
 | exact Bayes (mixture over hyperparameters) | −1.329 | | | | |
 
 - **The full model is within 0.029 nats per point of the best achievable Gaussian**, and its 90% intervals cover 90.0% of points.
-- **Ignoring correlation costs 0.81 nats per point jointly, but almost nothing marginally.** The diagonal model's per-point NLL is 0.009 *better* than the full model's. Per-point metrics cannot tell these two models apart.
+- **Ignoring correlation costs 0.78 nats per point jointly, but almost nothing marginally.** The diagonal model's per-point NLL is 0.009 *better* than the full model's. Per-point metrics cannot tell these two models apart.
 - **Most of the remaining gap to exact Bayes is the Gaussian output family, not learning.** The exact predictive is a mixture over plausible lengthscales and noise levels; the best single Gaussian is already 0.29 nats behind it on average, and the gap is largest when context is scarce.
 - **Correlation matters most with little data and wiggly functions** (figures below). The diagonal model's joint gap falls from 1.67 at one context point to 0.13 at fifty, as observation noise starts to dominate the remaining uncertainty.
 - The variogram score separates the two models (24% worse for the diagonal); the energy score barely does, consistent with its known insensitivity to dependence structure.
